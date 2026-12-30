@@ -109,17 +109,36 @@ final class ApplicationSearchTests: XCTestCase {
         XCTAssertEqual(results.first?.displayName, "Safari")
     }
 
-    func testEmptyQueryUsesHistoryThenName() {
+    func testEmptyQueryShowsOnlyLaunchedAppsInHistoryOrder() {
         let alpha = ApplicationTestSupport.makeRecord("Alpha")
         let beta = ApplicationTestSupport.makeRecord("Beta")
         let snapshot = ApplicationSnapshot(applications: [alpha, beta])
 
-        XCTAssertEqual(snapshot.search("", now: now).map(\.displayName), ["Alpha", "Beta"])
+        XCTAssertTrue(snapshot.search("", now: now).isEmpty)
 
         let history = [
             beta.historyKey: LaunchHistoryEntry(launchCount: 1, lastLaunched: now)
         ]
-        XCTAssertEqual(snapshot.search("", history: history, now: now).map(\.displayName), ["Beta", "Alpha"])
+        XCTAssertEqual(snapshot.search("", history: history, now: now).map(\.displayName), ["Beta"])
+    }
+
+    func testEmptyQueryShowsAtMostFiveRecentAppsWithoutAlphabeticalFallback() {
+        let base = Date(timeIntervalSince1970: 1_800_000_000)
+        let now = base.addingTimeInterval(10)
+        let apps = (0..<7).map { ApplicationTestSupport.makeRecord("App \($0)") }
+        let snapshot = ApplicationSnapshot(applications: apps)
+        let history = Dictionary(uniqueKeysWithValues: apps.enumerated().map { index, app in
+            (app.historyKey, LaunchHistoryEntry(
+                launchCount: 1,
+                lastLaunched: base.addingTimeInterval(Double(index))
+            ))
+        })
+
+        let results = snapshot.search("", history: history, now: now).map(\.displayName)
+
+        XCTAssertEqual(results, ["App 6", "App 5", "App 4", "App 3", "App 2"])
+        XCTAssertFalse(results.contains("App 0"))
+        XCTAssertFalse(results.contains("App 1"))
     }
 
     func testFinderIsSearchable() {

@@ -100,7 +100,7 @@ final class ApplicationCatalogTests: XCTestCase {
         )
 
         await catalog.prepareForPresentation()
-        XCTAssertEqual(catalog.search("").map(\.displayName), ["Safari"])
+        XCTAssertEqual(catalog.search("saf").map(\.displayName), ["Safari"])
 
         try ApplicationTestSupport.makeApplication(
             in: applications,
@@ -110,7 +110,7 @@ final class ApplicationCatalogTests: XCTestCase {
 
         // A second presentation must rescan immediately, without waiting out a TTL.
         await catalog.prepareForPresentation()
-        XCTAssertEqual(catalog.search("").map(\.displayName), ["Notes", "Safari"])
+        XCTAssertEqual(catalog.search("notes").map(\.displayName), ["Notes"])
     }
 
     func testPresentationDuringInFlightScanRescansAfterItCompletes() async throws {
@@ -152,7 +152,8 @@ final class ApplicationCatalogTests: XCTestCase {
         gate.open()
         await firstPresentation.value
 
-        XCTAssertEqual(catalog.search("").map(\.displayName), ["Notes", "Safari"])
+        XCTAssertEqual(catalog.search("notes").map(\.displayName), ["Notes"])
+        XCTAssertEqual(catalog.search("safari").map(\.displayName), ["Safari"])
     }
 
     func testFailedLaunchForcesRescanAndKeepsCatalogFresh() async throws {

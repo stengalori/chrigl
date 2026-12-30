@@ -12,7 +12,8 @@ nonisolated struct ApplicationSnapshot: Sendable {
         self.entries = applications.map(ApplicationSearch.Entry.init(application:))
     }
 
-    /// Returns ranked matches. An empty query ranks by launch history and name.
+    static let recentLimit = 5
+
     func search(
         _ query: String,
         history: [String: LaunchHistoryEntry] = [:],
@@ -25,15 +26,16 @@ nonisolated struct ApplicationSnapshot: Sendable {
 
         if query.isEmpty {
             return entries
-                .map { entry in
-                    Candidate(
+                .compactMap { entry -> Candidate? in
+                    guard let historyEntry = history[entry.application.historyKey] else { return nil }
+                    return Candidate(
                         application: entry.application,
                         matchScore: 0,
-                        totalScore: ApplicationSearch.historyScore(for: history[entry.application.historyKey], now: now)
+                        totalScore: ApplicationSearch.historyScore(for: historyEntry, now: now)
                     )
                 }
                 .sorted(by: isOrderedBefore)
-                .prefix(limit)
+                .prefix(min(limit, Self.recentLimit))
                 .map(\.application)
         }
 
