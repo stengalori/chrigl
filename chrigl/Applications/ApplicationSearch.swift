@@ -2,7 +2,26 @@ import Foundation
 
 /// Pure name matching and ranking for the in-memory application catalog.
 nonisolated enum ApplicationSearch {
-    static let historyBonus = 0.03
+    /// How well a query matched an application name. A stronger tier always
+    /// ranks above a weaker one; launch history only orders within a tier.
+    enum MatchTier: Int, Comparable, Sendable {
+        case subsequence = 0
+        case substring
+        case wordPrefixes
+        case initials
+        case prefix
+        case exact
+
+        static func < (lhs: MatchTier, rhs: MatchTier) -> Bool {
+            lhs.rawValue < rhs.rawValue
+        }
+    }
+
+    /// The kind of match plus how tight it is (0...1) within that kind.
+    struct Match: Sendable {
+        let tier: MatchTier
+        let quality: Double
+    }
 
     /// A folded, tokenized form of one of an application's names.
     struct Field: Sendable {
@@ -39,7 +58,6 @@ nonisolated enum ApplicationSearch {
 
     /// A folded query split into the same shape used for matching.
     struct Query: Sendable {
-        let normalized: String
         let tokens: [String]
         let compactTokens: [[Character]]
         let compact: [Character]
@@ -48,7 +66,6 @@ nonisolated enum ApplicationSearch {
             let normalized = ApplicationSearch.normalizedText(text)
             let tokens = normalized.split(separator: " ").map(String.init)
 
-            self.normalized = normalized
             self.tokens = tokens
             self.compactTokens = tokens.map(Array.init)
             self.compact = tokens.flatMap(Array.init)
@@ -74,11 +91,12 @@ nonisolated enum ApplicationSearch {
             self.fields = fields
         }
 
-        func bestScore(for query: Query) -> Double? {
-            var best: Double?
+        func bestMatch(for query: Query) -> Match? {
+            var best: Match?
             for field in fields {
-                guard let score = ApplicationSearch.score(query, field: field) else { continue }
-                best = max(best ?? 0, score)
+                guard let match = ApplicationSearch.match(query, field: field) else { continue }
+                if let best, !ApplicationSearch.isBetter(match, best) { continue }
+                best = match
             }
             return best
         }
@@ -107,22 +125,29 @@ nonisolated enum ApplicationSearch {
         return result
     }
 
-    static func score(_ query: Query, field: Field) -> Double? {
+    static func isBetter(_ lhs: Match, _ rhs: Match) -> Bool {
+        if lhs.tier != rhs.tier {
+            return lhs.tier > rhs.tier
+        }
+        return lhs.quality > rhs.quality
+    }
+
+    static func match(_ query: Query, field: Field) -> Match? {
         guard !query.isEmpty else { return nil }
         guard let subsequenceQuality = averageSubsequenceQuality(for: query, in: field) else { return nil }
 
         let lengthRatio = min(1, Double(query.compact.count) / Double(max(field.compact.count, 1)))
 
         if field.compact == query.compact {
-            return 1
+            return Match(tier: .exact, quality: 1)
         }
 
         if field.compact.starts(with: query.compact) {
-            return 0.88 + 0.08 * lengthRatio
+            return Match(tier: .prefix, quality: lengthRatio)
         }
 
         if field.initials.starts(with: query.compact) {
-            return 0.82 + 0.08 * lengthRatio
+            return Match(tier: .initials, quality: lengthRatio)
         }
 
         let allTokensAreWordPrefixes = query.tokens.allSatisfy { queryToken in
@@ -131,14 +156,14 @@ nonisolated enum ApplicationSearch {
             }
         }
         if allTokensAreWordPrefixes {
-            return 0.78 + 0.08 * lengthRatio
+            return Match(tier: .wordPrefixes, quality: lengthRatio)
         }
 
         if field.compact.contains(contiguous: query.compact) {
-            return 0.64 + 0.08 * lengthRatio
+            return Match(tier: .substring, quality: lengthRatio)
         }
 
-        return 0.42 + 0.24 * subsequenceQuality
+        return Match(tier: .subsequence, quality: subsequenceQuality)
     }
 
     static func historyScore(for entry: LaunchHistoryEntry?, now: Date) -> Double {
@@ -172,15 +197,13 @@ nonisolated enum ApplicationSearch {
             let startIndex = (previousIndex ?? -1) + 1
             var matchIndex: Int?
 
-            if startIndex < field.compact.count {
-                var index = startIndex
-                while index < field.compact.count {
-                    if field.compact[index] == character {
-                        matchIndex = index
-                        break
-                    }
-                    index += 1
+            var index = startIndex
+            while index < field.compact.count {
+                if field.compact[index] == character {
+                    matchIndex = index
+                    break
                 }
+                index += 1
             }
 
             guard let index = matchIndex else { return nil }
@@ -209,8 +232,6 @@ private extension Array where Element: Equatable {
         guard !needle.isEmpty, needle.count <= count else { return false }
 
         let lastStart = count - needle.count
-        guard lastStart >= 0 else { return false }
-
         for start in 0...lastStart where self[start..<(start + needle.count)].elementsEqual(needle) {
             return true
         }

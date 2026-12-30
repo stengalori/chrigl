@@ -30,8 +30,8 @@ nonisolated struct ApplicationSnapshot: Sendable {
                     guard let historyEntry = history[entry.application.historyKey] else { return nil }
                     return Candidate(
                         application: entry.application,
-                        matchScore: 0,
-                        totalScore: ApplicationSearch.historyScore(for: historyEntry, now: now)
+                        match: Self.unrankedMatch,
+                        historyScore: ApplicationSearch.historyScore(for: historyEntry, now: now)
                     )
                 }
                 .sorted(by: isOrderedBefore)
@@ -41,12 +41,12 @@ nonisolated struct ApplicationSnapshot: Sendable {
 
         return entries
             .compactMap { entry -> Candidate? in
-                guard let matchScore = entry.bestScore(for: query) else { return nil }
+                guard let match = entry.bestMatch(for: query) else { return nil }
                 let historyScore = ApplicationSearch.historyScore(for: history[entry.application.historyKey], now: now)
                 return Candidate(
                     application: entry.application,
-                    matchScore: matchScore,
-                    totalScore: matchScore + ApplicationSearch.historyBonus * historyScore
+                    match: match,
+                    historyScore: historyScore
                 )
             }
             .sorted(by: isOrderedBefore)
@@ -54,18 +54,25 @@ nonisolated struct ApplicationSnapshot: Sendable {
             .map(\.application)
     }
 
+    /// Placeholder for the empty-query list, where every entry shares the same
+    /// tier so only history and the name tie-breaker decide the order.
+    private static let unrankedMatch = ApplicationSearch.Match(tier: .exact, quality: 0)
+
     private struct Candidate {
         let application: InstalledApplication
-        let matchScore: Double
-        let totalScore: Double
+        let match: ApplicationSearch.Match
+        let historyScore: Double
     }
 
     private func isOrderedBefore(_ lhs: Candidate, _ rhs: Candidate) -> Bool {
-        if lhs.totalScore != rhs.totalScore {
-            return lhs.totalScore > rhs.totalScore
+        if lhs.match.tier != rhs.match.tier {
+            return lhs.match.tier > rhs.match.tier
         }
-        if lhs.matchScore != rhs.matchScore {
-            return lhs.matchScore > rhs.matchScore
+        if lhs.historyScore != rhs.historyScore {
+            return lhs.historyScore > rhs.historyScore
+        }
+        if lhs.match.quality != rhs.match.quality {
+            return lhs.match.quality > rhs.match.quality
         }
 
         let nameOrder = lhs.application.displayName.localizedStandardCompare(rhs.application.displayName)

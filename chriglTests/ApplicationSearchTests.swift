@@ -109,6 +109,36 @@ final class ApplicationSearchTests: XCTestCase {
         XCTAssertEqual(results.first?.displayName, "Safari")
     }
 
+    func testHistoryOrdersEquallyStrongPrefixMatches() {
+        let timeMachine = ApplicationTestSupport.makeRecord("Time Machine")
+        let timeCalculator = ApplicationTestSupport.makeRecord("Time Calculator")
+        let snapshot = ApplicationSnapshot(applications: [timeMachine, timeCalculator])
+        let history = [
+            timeMachine.historyKey: LaunchHistoryEntry(
+                launchCount: 2,
+                lastLaunched: now.addingTimeInterval(-30 * 60)
+            ),
+            timeCalculator.historyKey: LaunchHistoryEntry(
+                launchCount: 4,
+                lastLaunched: now
+            )
+        ]
+
+        let results = snapshot.search("time", history: history, now: now)
+
+        XCTAssertEqual(results.map(\.displayName), ["Time Calculator", "Time Machine"])
+    }
+
+    func testShorterPrefixWinsWhenHistoryIsEqual() {
+        let timeMachine = ApplicationTestSupport.makeRecord("Time Machine")
+        let timeCalculator = ApplicationTestSupport.makeRecord("Time Calculator")
+        let snapshot = ApplicationSnapshot(applications: [timeCalculator, timeMachine])
+
+        let results = snapshot.search("time", now: now)
+
+        XCTAssertEqual(results.map(\.displayName), ["Time Machine", "Time Calculator"])
+    }
+
     func testEmptyQueryShowsOnlyLaunchedAppsInHistoryOrder() {
         let alpha = ApplicationTestSupport.makeRecord("Alpha")
         let beta = ApplicationTestSupport.makeRecord("Beta")
