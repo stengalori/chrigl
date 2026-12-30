@@ -17,7 +17,7 @@ actor ApplicationScanner {
         }
     }
 
-    private let sources: [ApplicationSource]
+    private var sources: [ApplicationSource]
     private let beforeScan: (@Sendable () async -> Void)?
 
     init(
@@ -28,7 +28,15 @@ actor ApplicationScanner {
         self.beforeScan = beforeScan
     }
 
-    /// The user-facing Applications folders, without curated system applications.
+    /// Replaces the configured sources, for example when the user grants
+    /// access to `~/Applications`.
+    func setSources(_ sources: [ApplicationSource]) {
+        self.sources = ApplicationScanner.canonicalSources(sources)
+    }
+
+    /// The applications folders every user can see, without the user's
+    /// `~/Applications` (which needs a sandbox grant; see `HomeApplicationsAccess`)
+    /// or curated system applications.
     static var defaultDirectorySources: [ApplicationSource] {
         let fileManager = FileManager.default
         var roots: [URL] = [
@@ -39,17 +47,13 @@ actor ApplicationScanner {
             roots.append(local)
         }
 
-        // App Sandbox redirects FileManager's user application directory into the
-        // container. Resolve the real home directory from the account database so
-        // the user's Applications folder keeps its documented location.
-        if let home = userHomeDirectory() {
-            roots.append(home.appendingPathComponent("Applications", isDirectory: true))
-        }
-
         return roots.map(ApplicationSource.directory)
     }
 
-    private static func userHomeDirectory() -> URL? {
+    /// The user's real home folder. App Sandbox redirects FileManager's
+    /// user-domain directories into the container, so this resolves the home
+    /// path from the account database instead.
+    static func userHomeDirectory() -> URL? {
         guard let passwordEntry = getpwuid(getuid()), let homePath = passwordEntry.pointee.pw_dir else {
             return nil
         }

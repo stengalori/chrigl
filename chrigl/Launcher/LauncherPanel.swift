@@ -63,7 +63,9 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     }
 
     private let panel = LauncherPanel()
-    private let catalog = ApplicationCatalog()
+    private lazy var catalog = ApplicationCatalog(
+        homeApplicationsURL: { [weak self] in self?.settings.homeApplications.resolveURL() }
+    )
     private let evaluators = LauncherQueryEvaluators(
         conversions: ConversionEngine(),
         calculations: CalculationEngine()
@@ -130,6 +132,9 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     // MARK: - NSWindowDelegate
 
     func windowDidResignKey(_ notification: Notification) {
+        // A modal panel (such as the Applications folder chooser) takes key
+        // away from the launcher without the user intending to dismiss it.
+        guard NSApp.modalWindow == nil else { return }
         hide()
     }
 

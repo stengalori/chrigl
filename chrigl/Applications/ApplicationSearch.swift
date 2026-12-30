@@ -5,7 +5,10 @@ nonisolated enum ApplicationSearch {
     /// How well a query matched an application name. A stronger tier always
     /// ranks above a weaker one; launch history only orders within a tier.
     enum MatchTier: Int, Comparable, Sendable {
-        case subsequence = 0
+        /// The empty-query list: no query was matched, so only history and the
+        /// name tie-breaker decide the order. Ranks below any real match.
+        case recent = 0
+        case subsequence
         case substring
         case wordPrefixes
         case initials

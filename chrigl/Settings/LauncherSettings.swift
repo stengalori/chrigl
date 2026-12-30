@@ -13,15 +13,18 @@ final class LauncherSettings {
     private(set) var cardPending = true
 
     let launchAtLogin: LaunchAtLoginSetting
+    let homeApplications: HomeApplicationsSetting
 
     private let store: SettingsStore
 
     init(
         store: SettingsStore = SettingsStore(),
-        service: any LoginItemControlling = SMAppServiceLoginItem()
+        service: any LoginItemControlling = SMAppServiceLoginItem(),
+        homeApplicationsAccess: any HomeApplicationsAccessing = SystemHomeApplicationsAccess()
     ) {
         self.store = store
         self.launchAtLogin = LaunchAtLoginSetting(service: service)
+        self.homeApplications = HomeApplicationsSetting(access: homeApplicationsAccess)
     }
 
     /// Reads the stored settings and the live login-item status. Called every
@@ -32,10 +35,10 @@ final class LauncherSettings {
             hasEnteredSettings = stored.hasEnteredSettings
             cardPending = !stored.hasEnteredSettings
         }
-        let reconciled = await launchAtLogin.load(storedChoice: stored.loginChoice)
-        if reconciled {
+        if await launchAtLogin.load(storedChoice: stored.loginChoice) == .reconciled {
             await persist()
         }
+        await homeApplications.load()
     }
 
     /// Applies the user's answer to the launch-at-login setting.

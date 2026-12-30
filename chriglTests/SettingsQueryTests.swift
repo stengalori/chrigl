@@ -32,4 +32,15 @@ final class SettingsQueryTests: XCTestCase {
     func testAllQueryReturnsEveryCommand() {
         XCTAssertEqual(SettingsSearch.search(.all), SettingsCommand.allCases)
     }
+
+    func testHomeApplicationsCommandMatchesTitleAndKeywords() {
+        XCTAssertEqual(SettingsSearch.search(.filter("home")), [.homeApplications])
+        XCTAssertEqual(SettingsSearch.search(.filter("applications")), [.homeApplications])
+        XCTAssertEqual(SettingsSearch.search(.filter("folder")), [.homeApplications])
+    }
+
+    func testHomeApplicationsIsHiddenOnceAccessIsGranted() {
+        XCTAssertEqual(SettingsSearch.search(.all, showsHomeApplications: false), [.launchAtLogin])
+        XCTAssertEqual(SettingsSearch.search(.filter("home"), showsHomeApplications: false), [])
+    }
 }

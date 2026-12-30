@@ -30,7 +30,7 @@ nonisolated struct ApplicationSnapshot: Sendable {
                     guard let historyEntry = history[entry.application.historyKey] else { return nil }
                     return Candidate(
                         application: entry.application,
-                        match: Self.unrankedMatch,
+                        match: Self.recentMatch,
                         historyScore: ApplicationSearch.historyScore(for: historyEntry, now: now)
                     )
                 }
@@ -56,7 +56,7 @@ nonisolated struct ApplicationSnapshot: Sendable {
 
     /// Placeholder for the empty-query list, where every entry shares the same
     /// tier so only history and the name tie-breaker decide the order.
-    private static let unrankedMatch = ApplicationSearch.Match(tier: .exact, quality: 0)
+    private static let recentMatch = ApplicationSearch.Match(tier: .recent, quality: 0)
 
     private struct Candidate {
         let application: InstalledApplication

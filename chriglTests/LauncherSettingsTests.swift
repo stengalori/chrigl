@@ -218,4 +218,36 @@ final class LauncherSettingsTests: XCTestCase {
         XCTAssertFalse(settings.cardPending)
         XCTAssertEqual(settings.launchAtLogin.choice, .disabled)
     }
+
+    func testRegistrationFailureIsObservable() async throws {
+        let service = FakeLoginItem()
+        service.registerError = FakeLoginItem.Failure.registrationFailed
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let directory = setup.directory
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        await settings.load()
+        await settings.setEnabled(true)
+
+        XCTAssertNotNil(settings.launchAtLogin.lastError)
+    }
+
+    func testSuccessfulRegistrationClearsPreviousError() async throws {
+        let service = FakeLoginItem()
+        service.registerError = FakeLoginItem.Failure.registrationFailed
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let directory = setup.directory
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        await settings.load()
+        await settings.setEnabled(true)
+        XCTAssertNotNil(settings.launchAtLogin.lastError)
+
+        service.registerError = nil
+        await settings.setEnabled(true)
+
+        XCTAssertNil(settings.launchAtLogin.lastError)
+    }
 }

@@ -19,21 +19,39 @@ final class ApplicationCatalog {
     private var cacheLoadTask: Task<Void, Never>?
     private var needsScan = true
 
+    /// Resolves the user's `~/Applications` folder when access has been granted.
+    /// The URL is security-scoped, so the scanner opens the scope for the scan.
+    private let homeApplicationsURL: () -> URL?
+    private let baseSources: [ApplicationSource]
+    /// True when the catalog built the scanner, so it may rebuild its sources.
+    private let ownsScanner: Bool
+
     init(
         scanner: ApplicationScanner? = nil,
         cache: ApplicationCache = ApplicationCache(),
         historyStore: LaunchHistoryStore = LaunchHistoryStore(),
-        launcher: any ApplicationOpening = ApplicationLauncher()
+        launcher: any ApplicationOpening = ApplicationLauncher(),
+        homeApplicationsURL: @escaping () -> URL? = { nil }
     ) {
         self.snapshot = ApplicationSnapshot(applications: [], generatedAt: .distantPast)
-        self.scanner = scanner ?? ApplicationScanner(sources: Self.defaultSources())
+        self.homeApplicationsURL = homeApplicationsURL
+        self.baseSources = Self.baseSources()
+        self.ownsScanner = scanner == nil
+        self.scanner = scanner ?? ApplicationScanner(sources: baseSources)
         self.cache = cache
         self.historyStore = historyStore
         self.launcher = launcher
     }
 
-    private static func defaultSources() -> [ApplicationSource] {
+    private static func baseSources() -> [ApplicationSource] {
         ApplicationScanner.defaultDirectorySources + CuratedApplicationLocator.sources()
+    }
+
+    /// The sources for a scan, including the user's Applications folder when
+    /// access has been granted. An injected scanner keeps its own sources.
+    private func currentSources(homeApplicationsURL: URL?) -> [ApplicationSource] {
+        guard ownsScanner, let homeApplicationsURL else { return baseSources }
+        return baseSources + [.directory(homeApplicationsURL)]
     }
 
     /// Call at startup and whenever the launcher is about to be shown.
@@ -96,6 +114,13 @@ final class ApplicationCatalog {
             needsScan = false
 
             do {
+                let homeURL = homeApplicationsURL()
+                let scoped = homeURL?.startAccessingSecurityScopedResource() ?? false
+                defer { if scoped { homeURL?.stopAccessingSecurityScopedResource() } }
+
+                if ownsScanner {
+                    await scanner.setSources(currentSources(homeApplicationsURL: homeURL))
+                }
                 let results = try await scanner.scan()
                 let applications = mergedApplications(from: results)
 

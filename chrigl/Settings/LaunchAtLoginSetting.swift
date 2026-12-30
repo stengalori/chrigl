@@ -11,6 +11,9 @@ final class LaunchAtLoginSetting {
     private(set) var choice: LoginChoice = .undecided
     private(set) var status: LoginItemStatus = .notRegistered
     private(set) var isWorking = false
+    /// The last registration error, if the system refused the change. The
+    /// logged-in state itself is still read from `status`.
+    private(set) var lastError: Error?
 
     private let service: any LoginItemControlling
 
@@ -25,9 +28,20 @@ final class LaunchAtLoginSetting {
     /// re-enabled from here without their approval.
     var requiresApproval: Bool { status == .requiresApproval }
 
-    /// Reads the live login-item status. Returns true when the stored answer
-    /// was reconciled against the system and should be persisted.
-    func load(storedChoice: LoginChoice) async -> Bool {
+    /// The outcome of reading the live login-item status against the stored
+    /// answer.
+    enum LoadOutcome: Equatable, Sendable {
+        /// The stored answer and the system agree; nothing to persist.
+        case consistent
+        /// The system said the item is enabled but nothing was stored; the
+        /// reconciled answer should be persisted.
+        case reconciled
+    }
+
+    /// Reads the live login-item status. When the system says the item is
+    /// enabled but the stored answer is undecided, the answer is reconciled
+    /// and the caller should persist it.
+    func load(storedChoice: LoginChoice) async -> LoadOutcome {
         if choice == .undecided {
             choice = storedChoice
         }
@@ -36,11 +50,11 @@ final class LaunchAtLoginSetting {
         // The user enabled the login item on an earlier run whose choice was
         // never stored, or the settings file was removed. Trust the system and
         // record the answer so the settings row reflects it.
-        let reconciled = choice == .undecided && status.isEnabled
-        if reconciled {
-            choice = .enabled
+        guard choice == .undecided, status.isEnabled else {
+            return .consistent
         }
-        return reconciled
+        choice = .enabled
+        return .reconciled
     }
 
     /// Applies the user's answer to the launch-at-login setting.
@@ -49,10 +63,15 @@ final class LaunchAtLoginSetting {
         isWorking = true
         defer { isWorking = false }
 
-        if enabled {
-            try? service.register()
-        } else {
-            try? service.unregister()
+        lastError = nil
+        do {
+            if enabled {
+                try service.register()
+            } else {
+                try service.unregister()
+            }
+        } catch {
+            lastError = error
         }
 
         status = service.status

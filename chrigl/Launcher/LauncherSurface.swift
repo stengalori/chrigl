@@ -24,7 +24,13 @@ struct LauncherSurface: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            searchBar
+            LauncherSearchBar(
+                query: $query,
+                isFieldFocused: $isFieldFocused,
+                onMove: onMove,
+                onSubmit: onSubmit,
+                onEscape: onEscape
+            )
             contentArea
         }
         .fixedSize(horizontal: false, vertical: true)
@@ -41,59 +47,6 @@ struct LauncherSurface: View {
 
     private var rows: [LauncherRow] {
         list.rows
-    }
-
-    // MARK: - Search
-
-    private var searchBar: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 19, weight: .medium))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-
-            TextField(
-                "Search apps or calculate",
-                text: $query,
-                prompt: Text("Search apps or calculate")
-            )
-            .textFieldStyle(.plain)
-            .font(.system(size: 22))
-            .focused($isFieldFocused)
-            .autocorrectionDisabled()
-            .onSubmit(onSubmit)
-            // Include `.repeat` so holding an arrow key keeps moving the selection.
-            .onKeyPress(.upArrow, phases: [.down, .repeat]) { _ in
-                onMove(-1)
-                return .handled
-            }
-            .onKeyPress(.downArrow, phases: [.down, .repeat]) { _ in
-                onMove(1)
-                return .handled
-            }
-            .onKeyPress(.escape) {
-                onEscape()
-                return .handled
-            }
-
-            if !query.isEmpty {
-                Button {
-                    query = ""
-                    isFieldFocused = true
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 16))
-                        .foregroundStyle(.tertiary)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .focusable(false)
-                .accessibilityLabel("Clear search")
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Content
@@ -255,7 +208,7 @@ struct LauncherSurface: View {
             SettingsRow(
                 title: command.title,
                 caption: settingCaption(for: command),
-                captionColor: loginSetting.requiresApproval ? .accentColor : .secondary,
+                captionColor: settingCaptionColor(for: command),
                 typeTag: row.type.tagTitle,
                 isSelected: isSelected,
                 reduceMotion: reduceMotion
@@ -276,69 +229,38 @@ struct LauncherSurface: View {
         switch command {
         case .launchAtLogin:
             loginSetting.caption
+        case .homeApplications:
+            "Grant access"
+        }
+    }
+
+    private func settingCaptionColor(for command: SettingsCommand) -> Color {
+        switch command {
+        case .launchAtLogin:
+            loginSetting.requiresApproval ? .accentColor : .secondary
+        case .homeApplications:
+            .secondary
         }
     }
 
     // MARK: - Result rows
 
     private func calculationRow(_ value: CalculationValue) -> some View {
-        resultRow(displayText: value.displayText, swatch: nil)
+        LauncherResultRow(
+            displayText: value.displayText,
+            swatch: nil,
+            copied: copied,
+            reduceMotion: reduceMotion
+        )
     }
 
     private func conversionRow(_ value: ConversionValue) -> some View {
-        resultRow(displayText: value.displayText, swatch: value.swatch)
-    }
-
-    private func resultRow(displayText: String, swatch: ColorSwatch?) -> some View {
-        HStack(spacing: 12) {
-            if let swatch {
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(Color(
-                        red: swatch.red,
-                        green: swatch.green,
-                        blue: swatch.blue
-                    ))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .strokeBorder(.primary.opacity(0.15))
-                    }
-                    .frame(width: 26, height: 26)
-                    .accessibilityHidden(true)
-            }
-
-            Text(displayText)
-                .font(.system(size: 26, weight: .semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .truncationMode(.middle)
-
-            Spacer(minLength: 12)
-
-            Group {
-                if copied {
-                    Text("Copied")
-                        .foregroundStyle(Color.accentColor)
-                } else {
-                    Text("↵ Copy · ⌘C")
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .font(.system(size: 12, weight: .medium))
-            .lineLimit(1)
-            .fixedSize(horizontal: true, vertical: false)
-        }
-        .padding(.horizontal, 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: LauncherMetrics.calculationRowHeight)
-        .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.accentColor.opacity(0.18))
-        }
-        .padding(.horizontal, LauncherMetrics.listInset)
-        .padding(.bottom, LauncherMetrics.listBottomClearance)
-        .animation(reduceMotion ? nil : .snappy(duration: 0.15), value: copied)
-        .accessibilityElement(children: .combine)
+        LauncherResultRow(
+            displayText: value.displayText,
+            swatch: value.swatch,
+            copied: copied,
+            reduceMotion: reduceMotion
+        )
     }
 
     private func failureRow(_ failure: CalculationFailure) -> some View {

@@ -57,6 +57,24 @@ final class LauncherPresentationTests: XCTestCase {
             showsCard: true
         )
 
+        XCTAssertEqual(
+            presentation.list.rows.map(\.kind),
+            [.setting(.launchAtLogin), .setting(.homeApplications)]
+        )
+    }
+
+    func testGrantedHomeApplicationsHidesTheSettingRow() {
+        let presentation = LauncherPresentation.resolve(
+            LauncherQueryInput(
+                query: "/",
+                applications: [safari],
+                hasEnteredSettings: true,
+                showsCard: false,
+                showsHomeApplications: false
+            ),
+            using: LauncherQueryEvaluators()
+        )
+
         XCTAssertEqual(presentation.list.rows.map(\.kind), [.setting(.launchAtLogin)])
     }
 
