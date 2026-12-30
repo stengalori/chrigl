@@ -8,6 +8,13 @@ nonisolated struct LoginSettingValues: Equatable, Sendable {
     /// over the action caption.
     let requiresApproval: Bool
 
+    /// The one place the launch-at-login caption is decided.
+    static func from(status: LoginItemStatus, isEnabled: Bool) -> LoginSettingValues {
+        if status == .requiresApproval {
+            return .needsApproval
+        }
+        return isEnabled ? .enabled : .disabled
+    }
 }
 
 extension LoginSettingValues {

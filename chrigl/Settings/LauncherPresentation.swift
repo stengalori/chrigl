@@ -1,5 +1,25 @@
 import Foundation
 
+/// The inputs that can change what the launcher shows for a query.
+nonisolated struct LauncherQueryInput: Sendable {
+    let query: String
+    let applications: [InstalledApplication]
+    let hasEnteredSettings: Bool
+    let showsCard: Bool
+}
+
+/// The pure engines that decide whether a query is a conversion, a calculation,
+/// or ordinary application search.
+nonisolated struct LauncherQueryEvaluators: Sendable {
+    let conversions: ConversionEngine
+    let calculations: CalculationEngine
+
+    init(conversions: ConversionEngine = ConversionEngine(), calculations: CalculationEngine = CalculationEngine()) {
+        self.conversions = conversions
+        self.calculations = calculations
+    }
+}
+
 /// Pure routing of a query into the launcher's mutually exclusive content and
 /// the selectable list shown under it. Kept free of SwiftUI so precedence
 /// rules — especially the settings namespace — can be unit-tested.
@@ -9,26 +29,22 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
     let copyPayload: String?
 
     static func resolve(
-        query: String,
-        applications: [InstalledApplication],
-        hasEnteredSettings: Bool,
-        showsCard: Bool,
-        conversions: ConversionEngine,
-        calculations: CalculationEngine
+        _ input: LauncherQueryInput,
+        using evaluators: LauncherQueryEvaluators
     ) -> LauncherPresentation {
-        let settingsQuery = SettingsQuery.parse(query)
+        let settingsQuery = SettingsQuery.parse(input.query)
         if settingsQuery != .notSettings {
             return LauncherPresentation(
                 content: .applications([]),
                 list: LauncherListBuilder.settings(
                     matching: SettingsSearch.search(settingsQuery),
-                    showsCard: showsCard
+                    showsCard: input.showsCard
                 ),
                 copyPayload: nil
             )
         }
 
-        switch conversions.evaluate(query) {
+        switch evaluators.conversions.evaluate(input.query) {
         case let .result(value):
             return LauncherPresentation(
                 content: .conversion(value),
@@ -45,14 +61,14 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
             break
         }
 
-        switch calculations.evaluate(query) {
+        switch evaluators.calculations.evaluate(input.query) {
         case .notCalculation:
             return LauncherPresentation(
-                content: .applications(applications),
+                content: .applications(input.applications),
                 list: LauncherListBuilder.idle(
-                    query: query,
-                    applications: applications,
-                    hasEnteredSettings: hasEnteredSettings
+                    query: input.query,
+                    applications: input.applications,
+                    hasEnteredSettings: input.hasEnteredSettings
                 ),
                 copyPayload: nil
             )

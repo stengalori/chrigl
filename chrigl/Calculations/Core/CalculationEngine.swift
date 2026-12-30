@@ -32,19 +32,8 @@ nonisolated struct CalculationEngine: Sendable {
         }
         guard !expressionText.isEmpty else { return .notCalculation }
 
-        let lexer = MathLexer(featureSet: features, locale: locale)
-        let tokens: [MathToken]
-        do {
-            tokens = try lexer.tokenize(expressionText)
-        } catch {
-            return .notCalculation
-        }
-
-        var parser = ExpressionParser(tokens: tokens, features: features)
-        let expression: MathExpression
-        do {
-            expression = try parser.parse()
-        } catch {
+        let parsed = MathPipeline.parse(expressionText, features: features, locale: locale)
+        guard case let .expression(expression, tokens) = parsed else {
             return .notCalculation
         }
 
@@ -56,7 +45,6 @@ nonisolated struct CalculationEngine: Sendable {
                 return false
             }
         }
-
         guard hasTrailingEquals || hasStructuralSignal || !expression.isBareValue else {
             return .notCalculation
         }

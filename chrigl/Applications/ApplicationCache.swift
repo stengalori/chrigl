@@ -1,59 +1,27 @@
 import Foundation
 
-nonisolated enum ApplicationSupportDirectory {
-    static func defaultDirectoryURL() -> URL {
-        let fileManager = FileManager.default
-        let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? fileManager.temporaryDirectory
-        return base.appendingPathComponent("chrigl", isDirectory: true)
-    }
-}
-
-nonisolated struct CachedApplicationIndex: Sendable {
+nonisolated struct CachedApplicationIndex: Sendable, Codable {
     let applications: [InstalledApplication]
     let savedAt: Date
 }
 
 /// Stores the application catalog so a cold launcher can show results while a scan runs.
-actor ApplicationCache {
-    private struct Payload: Codable {
-        let version: Int
-        let savedAt: Date
-        let applications: [InstalledApplication]
-    }
-
+final class ApplicationCache {
     private static let currentVersion = 1
 
-    private let fileURL: URL
+    private let file: JSONFileStore<CachedApplicationIndex>
 
     init(fileURL: URL? = nil) {
-        self.fileURL = fileURL ?? ApplicationSupportDirectory.defaultDirectoryURL()
+        let url = fileURL ?? ApplicationSupportDirectory.defaultDirectoryURL()
             .appendingPathComponent("applications.json", isDirectory: false)
+        self.file = JSONFileStore(fileURL: url, version: Self.currentVersion)
     }
 
-    func load() -> CachedApplicationIndex? {
-        guard let data = try? Data(contentsOf: fileURL),
-              let payload = try? JSONDecoder().decode(Payload.self, from: data),
-              payload.version == Self.currentVersion
-        else {
-            return nil
-        }
-
-        return CachedApplicationIndex(applications: payload.applications, savedAt: payload.savedAt)
+    nonisolated func load() async -> CachedApplicationIndex? {
+        await file.load()
     }
 
-    func save(_ applications: [InstalledApplication]) throws {
-        let directory = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-
-        let payload = Payload(
-            version: Self.currentVersion,
-            savedAt: Date(),
-            applications: applications
-        )
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        let data = try encoder.encode(payload)
-        try data.write(to: fileURL, options: .atomic)
+    nonisolated func save(_ applications: [InstalledApplication]) async throws {
+        try await file.save(CachedApplicationIndex(applications: applications, savedAt: Date()))
     }
 }

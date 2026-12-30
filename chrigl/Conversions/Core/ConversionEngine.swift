@@ -162,24 +162,10 @@ nonisolated struct ConversionEngine: Sendable {
     }
 
     private func evaluateMagnitude(_ text: String) -> MagnitudeOutcome {
-        let lexer = MathLexer(featureSet: features, locale: locale)
-        let tokens: [MathToken]
-        do {
-            tokens = try lexer.tokenize(text)
-        } catch {
+        switch MathPipeline.evaluate(text, features: features, locale: locale) {
+        case .notExpression:
             return .syntaxFailure
-        }
-
-        var parser = ExpressionParser(tokens: tokens, features: features)
-        let expression: MathExpression
-        do {
-            expression = try parser.parse()
-        } catch {
-            return .syntaxFailure
-        }
-
-        switch MathEvaluator.evaluate(expression) {
-        case let .success(value):
+        case let .value(value):
             return .value(value)
         case let .failure(failure):
             return .calculationFailure(failure)

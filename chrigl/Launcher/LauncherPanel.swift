@@ -64,8 +64,10 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
 
     private let panel = LauncherPanel()
     private let catalog = ApplicationCatalog()
-    private let calculator = CalculationEngine()
-    private let conversions = ConversionEngine()
+    private let evaluators = LauncherQueryEvaluators(
+        conversions: ConversionEngine(),
+        calculations: CalculationEngine()
+    )
     private let settings = LauncherSettings()
     private let session = LauncherSession()
     private var isShown = false
@@ -94,8 +96,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
 
         let root = LauncherView(
             catalog: catalog,
-            calculations: calculator,
-            conversions: conversions,
+            evaluators: evaluators,
             settings: settings,
             session: session,
             onDismiss: { [weak self] in self?.hide() },

@@ -7,8 +7,7 @@ import SwiftUI
 /// launches or copies.
 struct LauncherView: View {
     let catalog: ApplicationCatalog
-    let calculations: CalculationEngine
-    let conversions: ConversionEngine
+    let evaluators: LauncherQueryEvaluators
     let settings: LauncherSettings
     let session: LauncherSession
     let onDismiss: () -> Void
@@ -32,9 +31,9 @@ struct LauncherView: View {
             selectedIndex: selectedIndex,
             isRefreshing: catalog.isRefreshing,
             copied: session.copied,
-            loginSetting: LoginSettingValues(
-                caption: settings.loginCaption,
-                requiresApproval: settings.requiresApproval
+            loginSetting: LoginSettingValues.from(
+                status: settings.launchAtLogin.status,
+                isEnabled: settings.launchAtLogin.isEnabled
             ),
             onMove: { delta in
                 navigation.move(in: rows, by: delta)
@@ -91,12 +90,13 @@ struct LauncherView: View {
 
     private func presentation(for query: String) -> LauncherPresentation {
         LauncherPresentation.resolve(
-            query: query,
-            applications: catalog.search(query),
-            hasEnteredSettings: settings.hasEnteredSettings,
-            showsCard: settings.cardPending,
-            conversions: conversions,
-            calculations: calculations
+            LauncherQueryInput(
+                query: query,
+                applications: catalog.search(query),
+                hasEnteredSettings: settings.hasEnteredSettings,
+                showsCard: settings.cardPending
+            ),
+            using: evaluators
         )
     }
 
@@ -111,10 +111,10 @@ struct LauncherView: View {
             query = "/"
 
         case .setting(.launchAtLogin):
-            if settings.requiresApproval {
-                settings.openSystemSettingsLoginItems()
+            if settings.launchAtLogin.requiresApproval {
+                settings.launchAtLogin.openSystemSettingsLoginItems()
             } else {
-                Task { await settings.setEnabled(!settings.isEnabled) }
+                Task { await settings.setEnabled(!settings.launchAtLogin.isEnabled) }
             }
         }
     }

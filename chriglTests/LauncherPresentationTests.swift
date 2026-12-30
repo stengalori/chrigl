@@ -12,12 +12,13 @@ final class LauncherPresentationTests: XCTestCase {
         showsCard: Bool = false
     ) -> LauncherPresentation {
         LauncherPresentation.resolve(
-            query: query,
-            applications: applications,
-            hasEnteredSettings: hasEnteredSettings,
-            showsCard: showsCard,
-            conversions: ConversionEngine(),
-            calculations: CalculationEngine()
+            LauncherQueryInput(
+                query: query,
+                applications: applications,
+                hasEnteredSettings: hasEnteredSettings,
+                showsCard: showsCard
+            ),
+            using: LauncherQueryEvaluators()
         )
     }
 

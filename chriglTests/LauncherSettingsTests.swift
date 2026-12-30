@@ -32,44 +32,62 @@ private final class FakeLoginItem: LoginItemControlling, @unchecked Sendable {
 
 @MainActor
 final class LauncherSettingsTests: XCTestCase {
+    private struct TestSetup {
+        let settings: LauncherSettings
+        let store: SettingsStore
+        let directory: URL
+    }
+
     private func makeSettings(
         service: FakeLoginItem,
         stored: StoredSettings = StoredSettings(loginChoice: .undecided, hasEnteredSettings: false)
-    ) async throws -> (LauncherSettings, SettingsStore, URL) {
+    ) async throws -> TestSetup {
         let directory = try ApplicationTestSupport.makeTemporaryDirectory()
         let store = SettingsStore(fileURL: directory.appendingPathComponent("settings.json"))
         if stored != StoredSettings(loginChoice: .undecided, hasEnteredSettings: false) {
             try await store.save(stored)
         }
         let settings = LauncherSettings(store: store, service: service)
-        return (settings, store, directory)
+        return TestSetup(settings: settings, store: store, directory: directory)
     }
 
     func testFreshSettingsAreUndecidedAndNotEntered() async throws {
         let service = FakeLoginItem()
-        let (settings, _, directory) = try await makeSettings(service: service)
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
-        XCTAssertEqual(settings.choice, .undecided)
+        XCTAssertEqual(settings.launchAtLogin.choice, .undecided)
         XCTAssertFalse(settings.hasEnteredSettings)
-        XCTAssertFalse(settings.isEnabled)
-        XCTAssertEqual(settings.loginCaption, "Enable launch at login")
+        XCTAssertFalse(settings.launchAtLogin.isEnabled)
+        XCTAssertEqual(caption(of: settings), "Enable launch at login")
         XCTAssertTrue(settings.cardPending)
+    }
+
+    private func caption(of settings: LauncherSettings) -> String {
+        LoginSettingValues.from(
+            status: settings.launchAtLogin.status,
+            isEnabled: settings.launchAtLogin.isEnabled
+        ).caption
     }
 
     func testEnablingRegistersAndPersists() async throws {
         let service = FakeLoginItem()
-        let (settings, store, directory) = try await makeSettings(service: service)
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let store = setup.store
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
         await settings.setEnabled(true)
 
         XCTAssertEqual(service.registerCalls, 1)
-        XCTAssertEqual(settings.choice, .enabled)
-        XCTAssertTrue(settings.isEnabled)
-        XCTAssertEqual(settings.loginCaption, "Disable launch at login")
+        XCTAssertEqual(settings.launchAtLogin.choice, .enabled)
+        XCTAssertTrue(settings.launchAtLogin.isEnabled)
+        XCTAssertEqual(caption(of: settings), "Disable launch at login")
         let saved = await store.load()
         XCTAssertEqual(saved.loginChoice, .enabled)
     }
@@ -77,19 +95,22 @@ final class LauncherSettingsTests: XCTestCase {
     func testDisablingUnregistersAndPersists() async throws {
         let service = FakeLoginItem()
         service.status = .enabled
-        let (settings, store, directory) = try await makeSettings(
+        let setup = try await makeSettings(
             service: service,
             stored: StoredSettings(loginChoice: .enabled, hasEnteredSettings: false)
         )
+        let settings = setup.settings
+        let store = setup.store
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
         await settings.setEnabled(false)
 
         XCTAssertEqual(service.unregisterCalls, 1)
-        XCTAssertEqual(settings.choice, .disabled)
-        XCTAssertFalse(settings.isEnabled)
-        XCTAssertEqual(settings.loginCaption, "Enable launch at login")
+        XCTAssertEqual(settings.launchAtLogin.choice, .disabled)
+        XCTAssertFalse(settings.launchAtLogin.isEnabled)
+        XCTAssertEqual(caption(of: settings), "Enable launch at login")
         let saved = await store.load()
         XCTAssertEqual(saved.loginChoice, .disabled)
     }
@@ -98,50 +119,60 @@ final class LauncherSettingsTests: XCTestCase {
         let service = FakeLoginItem()
         service.registerError = FakeLoginItem.Failure.registrationFailed
         service.status = .requiresApproval
-        let (settings, _, directory) = try await makeSettings(service: service)
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
         await settings.setEnabled(true)
 
-        XCTAssertTrue(settings.requiresApproval)
-        XCTAssertFalse(settings.isEnabled)
-        XCTAssertEqual(settings.choice, .enabled)
-        XCTAssertEqual(settings.loginCaption, "Enable launch at login in System Settings")
+        XCTAssertTrue(settings.launchAtLogin.requiresApproval)
+        XCTAssertFalse(settings.launchAtLogin.isEnabled)
+        XCTAssertEqual(settings.launchAtLogin.choice, .enabled)
+        XCTAssertEqual(caption(of: settings), "Enable launch at login in System Settings")
     }
 
     func testLiveStatusBeatsStoredChoice() async throws {
         let service = FakeLoginItem()
         service.status = .notRegistered
-        let (settings, _, directory) = try await makeSettings(
+        let setup = try await makeSettings(
             service: service,
             stored: StoredSettings(loginChoice: .enabled, hasEnteredSettings: false)
         )
+        let settings = setup.settings
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
 
-        XCTAssertEqual(settings.choice, .enabled)
-        XCTAssertFalse(settings.isEnabled)
-        XCTAssertEqual(settings.loginCaption, "Enable launch at login")
+        XCTAssertEqual(settings.launchAtLogin.choice, .enabled)
+        XCTAssertFalse(settings.launchAtLogin.isEnabled)
+        XCTAssertEqual(caption(of: settings), "Enable launch at login")
     }
 
     func testEnabledLoginItemReconcilesUndecidedChoice() async throws {
         let service = FakeLoginItem()
         service.status = .enabled
-        let (settings, store, directory) = try await makeSettings(service: service)
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let store = setup.store
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
 
-        XCTAssertTrue(settings.isEnabled)
+        XCTAssertTrue(settings.launchAtLogin.isEnabled)
         let saved = await store.load()
         XCTAssertEqual(saved.loginChoice, .enabled)
     }
 
     func testConsumeInfoCardRetiresItOnceAndPersists() async throws {
         let service = FakeLoginItem()
-        let (settings, store, directory) = try await makeSettings(service: service)
+        let setup = try await makeSettings(service: service)
+        let settings = setup.settings
+        let store = setup.store
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
@@ -173,16 +204,18 @@ final class LauncherSettingsTests: XCTestCase {
 
     func testEnteredSettingsIsLoadedFromStore() async throws {
         let service = FakeLoginItem()
-        let (settings, _, directory) = try await makeSettings(
+        let setup = try await makeSettings(
             service: service,
             stored: StoredSettings(loginChoice: .disabled, hasEnteredSettings: true)
         )
+        let settings = setup.settings
+        let directory = setup.directory
         defer { try? FileManager.default.removeItem(at: directory) }
 
         await settings.load()
 
         XCTAssertTrue(settings.hasEnteredSettings)
         XCTAssertFalse(settings.cardPending)
-        XCTAssertEqual(settings.choice, .disabled)
+        XCTAssertEqual(settings.launchAtLogin.choice, .disabled)
     }
 }
