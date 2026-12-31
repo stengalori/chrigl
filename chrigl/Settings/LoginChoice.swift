@@ -7,6 +7,4 @@ nonisolated enum LoginChoice: String, Codable, Equatable, Sendable {
     case undecided
     case enabled
     case disabled
-
-    var isDecided: Bool { self != .undecided }
 }

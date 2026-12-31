@@ -8,7 +8,6 @@ final class ApplicationCatalog {
     private(set) var snapshot: ApplicationSnapshot
     private(set) var history: [String: LaunchHistoryEntry] = [:]
     private(set) var isRefreshing = false
-    private(set) var lastScanFailures: [String] = []
 
     private let scanner: ApplicationScanner
     private let cache: ApplicationCache
@@ -99,18 +98,13 @@ final class ApplicationCatalog {
                 let results = try await scanner.scan()
                 let applications = mergedApplications(from: results)
 
-                lastScanFailures = results.compactMap { result in
-                    guard let failure = result.failureDescription else { return nil }
-                    return "\(result.source.location.path): \(failure)"
-                }
-
                 snapshot = ApplicationSnapshot(applications: applications, generatedAt: Date())
                 try? await cache.save(applications)
             } catch is CancellationError {
                 // Keep the previous snapshot when the process cancels an in-flight scan.
                 needsScan = true
             } catch {
-                lastScanFailures = [error.localizedDescription]
+                // Keep the previous snapshot when the scan fails.
             }
         } while needsScan
     }

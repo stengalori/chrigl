@@ -100,8 +100,7 @@ actor ApplicationScanner {
         case .notDirectory:
             return failureScan(
                 source: source,
-                error: ScanError.notADirectory(root.path),
-                root: root
+                error: ScanError.notADirectory(root.path)
             )
         case .directory:
             break
@@ -139,7 +138,7 @@ actor ApplicationScanner {
                 return true
             }
         ) else {
-            return failureScan(source: source, error: ScanError.enumerationFailed(root.path), root: root)
+            return failureScan(source: source, error: ScanError.enumerationFailed(root.path))
         }
 
         var (applications, cancelled) = collectApplications(
@@ -192,8 +191,7 @@ actor ApplicationScanner {
 
     private func failureScan(
         source: ApplicationSource,
-        error: LocalizedError,
-        root: URL
+        error: LocalizedError
     ) -> ApplicationSourceScan {
         ApplicationSourceScan(
             source: source,

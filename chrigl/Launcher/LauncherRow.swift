@@ -9,7 +9,7 @@ nonisolated enum LauncherRowID: Hashable, Sendable {
 }
 
 /// The kind of a row, used for grouping and for the trailing type tag.
-nonisolated enum RowType: String, Sendable, CaseIterable {
+nonisolated enum RowType: Sendable {
     case settings
     case app
 
