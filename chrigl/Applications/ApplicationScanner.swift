@@ -39,9 +39,10 @@ actor ApplicationScanner {
             roots.append(local)
         }
 
-        // App Sandbox redirects FileManager's user application directory into the
-        // container. Resolve the real home directory from the account database so
-        // the user's Applications folder keeps its documented location.
+        // For some account setups FileManager's user-domain application directory
+        // is not the classic ~/Applications, so resolve the home folder from the
+        // account database and append Applications. The app is unsandboxed, so
+        // reading the real home folder needs no grant.
         if let home = userHomeDirectory() {
             roots.append(home.appendingPathComponent("Applications", isDirectory: true))
         }
@@ -49,8 +50,8 @@ actor ApplicationScanner {
         return roots.map(ApplicationSource.directory)
     }
 
-    /// The user's real home folder, from the account database so it is not the
-    /// sandbox-redirected user domain.
+    /// The user's home folder from the account database (`getpwuid`), used to locate
+    /// `~/Applications`. This is the only Darwin C-API call in the app.
     static func userHomeDirectory() -> URL? {
         guard let passwordEntry = getpwuid(getuid()), let homePath = passwordEntry.pointee.pw_dir else {
             return nil

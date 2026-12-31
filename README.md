@@ -10,6 +10,11 @@ A minimal, native macOS launcher that does three things and nothing else:
 
 No accounts, no network, no telemetry, no plugins. Everything runs locally.
 
+chrigl is unsandboxed. Its job is to find `.app` bundles in your home folder (such as `~/Applications`) as well as in
+the system and local Applications folders, and macOS App Sandbox would require a folder-permission prompt to read the
+home folder. The app reads those folders directly and makes no network connections; that offline rule is a project
+rule, not a sandbox entitlement.
+
 ## Requirements
 
 - macOS 26.7.2 or newer
@@ -29,10 +34,9 @@ open ~/Library/Developer/Xcode/DerivedData/chrigl-*/Build/Products/Debug/chrigl.
 When running from Xcode, macOS may log lines such as
 `connection to service named com.apple.linkd.autoShortcut` and
 `Error registering app with intents framework`. At launch, AppKit tries to
-register every app with App Intents; the App Sandbox denies that XPC connection
-for apps without App Intents support, and chrigl doesn't use App Intents. These
-are harmless system diagnostics, not launcher errors. Don't add a sandbox
-exception for that service.
+register every app with App Intents, and chrigl doesn't use App Intents, so the
+system emits these launch-services diagnostics. They are not sandbox denials
+and not launcher errors.
 
 ## Status
 

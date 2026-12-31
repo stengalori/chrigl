@@ -130,8 +130,8 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     // MARK: - NSWindowDelegate
 
     func windowDidResignKey(_ notification: Notification) {
-        // A modal panel (such as the Applications folder chooser) takes key
-        // away from the launcher without the user intending to dismiss it.
+        // A modal panel (such as a system file chooser) takes key away from the
+        // launcher without the user intending to dismiss it.
         guard NSApp.modalWindow == nil else { return }
         hide()
     }

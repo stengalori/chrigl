@@ -124,7 +124,7 @@ final class ApplicationScannerTests: XCTestCase {
         XCTAssertEqual(result.count, 1)
     }
 
-    func testDefaultDirectorySourcesUseTheRealUserApplicationsFolder() throws {
+    func testDefaultDirectorySourcesIncludeUserApplicationsFolder() throws {
         let locations = ApplicationScanner.defaultDirectorySources.map(\.location.path)
         XCTAssertTrue(locations.contains("/Applications"))
         XCTAssertTrue(locations.contains("/System/Applications"))
@@ -136,7 +136,6 @@ final class ApplicationScannerTests: XCTestCase {
             .path
 
         XCTAssertTrue(locations.contains(userApplications))
-        XCTAssertFalse(userApplications.contains("/Library/Containers/"))
     }
 
     func testBundleSourceValidatesOneApplicationAndAppliesAliases() async throws {

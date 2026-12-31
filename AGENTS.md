@@ -34,8 +34,10 @@ xcodebuild test -scheme chrigl -destination 'platform=macOS'
 - `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor`: every type and function is MainActor-isolated unless marked otherwise.
   Mark pure logic `nonisolated`/`Sendable` instead of sprinkling `@MainActor`. The calculation engine and the future date
   parser must not import AppKit or SwiftUI so they stay testable and cheap.
-- App Sandbox is ON with both `ENABLE_INCOMING_NETWORK_CONNECTIONS` and `ENABLE_OUTGOING_NETWORK_CONNECTIONS` set to `NO`.
-  Never add a network entitlement or a network call.
+- App Sandbox is OFF (`ENABLE_APP_SANDBOX = NO`). chrigl scans the user's home folder for `.app` bundles, and App Sandbox
+  would require a folder-permission prompt to read it. Never add a network call — that is a product rule with no sandbox
+  or entitlement enforcing it. No capability keys (`ENABLE_*_NETWORK_CONNECTIONS`, `ENABLE_RESOURCE_ACCESS_*`) are set in
+  `project.xcproj` (Xcode still reports their defaults as `NO`); don't add any.
 - `DEVELOPMENT_TEAM` is empty: builds are ad-hoc signed. Don't add signing config to make a build pass.
 - User-facing strings are extracted automatically; keep them as literals inside `Text(...)` so Xcode can find them.
 
@@ -67,6 +69,8 @@ xcodebuild test -scheme chrigl -destination 'platform=macOS'
   `LauncherView` (catalog/calculation routing and navigation), `LauncherNavigationState`, `LauncherSession`
   (clipboard/copy state).
 - `chrigl/Applications/` — application sources, scanner, curated system apps (`Finder`), search index, cache, launch history, and `NSWorkspace` launcher.
+  The default scan covers `/System/Applications`, `/Applications`, and `~/Applications`; the home folder is resolved
+  from the account database (`getpwuid`) and read directly because the app is unsandboxed.
 - `chrigl/Calculations/` — pure calculation engine, feature packs, locale formatting. See
   [`docs/calculations.md`](docs/calculations.md) before changing math.
 - `chrigl/Conversions/` — pure conversion engine, unit domains, special rules (colour),
