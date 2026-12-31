@@ -17,7 +17,7 @@ actor ApplicationScanner {
         }
     }
 
-    private var sources: [ApplicationSource]
+    private let sources: [ApplicationSource]
     private let beforeScan: (@Sendable () async -> Void)?
 
     init(
@@ -28,15 +28,7 @@ actor ApplicationScanner {
         self.beforeScan = beforeScan
     }
 
-    /// Replaces the configured sources, for example when the user grants
-    /// access to `~/Applications`.
-    func setSources(_ sources: [ApplicationSource]) {
-        self.sources = ApplicationScanner.canonicalSources(sources)
-    }
-
-    /// The applications folders every user can see, without the user's
-    /// `~/Applications` (which needs a sandbox grant; see `HomeApplicationsAccess`)
-    /// or curated system applications.
+    /// The user-facing Applications folders, without curated system applications.
     static var defaultDirectorySources: [ApplicationSource] {
         let fileManager = FileManager.default
         var roots: [URL] = [
@@ -47,12 +39,18 @@ actor ApplicationScanner {
             roots.append(local)
         }
 
+        // App Sandbox redirects FileManager's user application directory into the
+        // container. Resolve the real home directory from the account database so
+        // the user's Applications folder keeps its documented location.
+        if let home = userHomeDirectory() {
+            roots.append(home.appendingPathComponent("Applications", isDirectory: true))
+        }
+
         return roots.map(ApplicationSource.directory)
     }
 
-    /// The user's real home folder. App Sandbox redirects FileManager's
-    /// user-domain directories into the container, so this resolves the home
-    /// path from the account database instead.
+    /// The user's real home folder, from the account database so it is not the
+    /// sandbox-redirected user domain.
     static func userHomeDirectory() -> URL? {
         guard let passwordEntry = getpwuid(getuid()), let homePath = passwordEntry.pointee.pw_dir else {
             return nil
@@ -76,7 +74,7 @@ actor ApplicationScanner {
             case let .directory(root):
                 result = scan(directory: root, source: source)
             case let .bundle(url, expectedBundleIdentifier, aliases):
-                let applications = makeApplication(
+                let applications = InstalledApplicationFactory.makeApplication(
                     at: url,
                     expectedBundleIdentifier: expectedBundleIdentifier,
                     aliases: aliases
@@ -180,7 +178,7 @@ actor ApplicationScanner {
             guard let values = try? url.resourceValues(forKeys: resourceKeys),
                   values.isSymbolicLink != true,
                   values.isDirectory == true,
-                  let application = makeApplication(at: url)
+                  let application = InstalledApplicationFactory.makeApplication(at: url)
             else {
                 continue
             }
@@ -213,109 +211,6 @@ actor ApplicationScanner {
             return nameOrder == .orderedAscending
         }
         return lhs.bundleURL.path < rhs.bundleURL.path
-    }
-
-    private func makeApplication(
-        at url: URL,
-        expectedBundleIdentifier: String? = nil,
-        aliases: [String] = []
-    ) -> InstalledApplication? {
-        let bundleURL = url.resolvingSymlinksInPath().standardizedFileURL
-
-        guard let bundle = Bundle(url: bundleURL),
-              let info = bundle.infoDictionary,
-              let executableName = info["CFBundleExecutable"] as? String,
-              !executableName.isEmpty,
-              let executableURL = bundle.executableURL
-        else {
-            return nil
-        }
-
-        // A malformed Info.plist must not be able to point the application's
-        // executable at a file outside the bundle. Resolve directory symlinks
-        // before checking containment as well.
-        let bundlePrefix = bundleURL.path.hasSuffix("/") ? bundleURL.path : bundleURL.path + "/"
-        let resolvedExecutableURL = executableURL.resolvingSymlinksInPath().standardizedFileURL
-        guard resolvedExecutableURL.path.hasPrefix(bundlePrefix) else { return nil }
-
-        guard let executableValues = try? executableURL.resourceValues(
-            forKeys: [.isRegularFileKey, .isExecutableKey, .isSymbolicLinkKey]
-        ),
-        executableValues.isRegularFile == true,
-        executableValues.isExecutable == true,
-        executableValues.isSymbolicLink != true
-        else {
-            return nil
-        }
-
-        let bundleIdentifier = Self.nonEmptyString(bundle.bundleIdentifier)
-            ?? Self.nonEmptyString(info["CFBundleIdentifier"])
-
-        if let expectedBundleIdentifier, bundleIdentifier != expectedBundleIdentifier {
-            return nil
-        }
-
-        let displayName = Self.displayName(for: bundle, info: info, bundleURL: bundleURL)
-        return InstalledApplication(
-            bundleURL: bundleURL,
-            displayName: displayName,
-            bundleIdentifier: bundleIdentifier,
-            searchableNames: Self.searchableNames(
-                for: bundle,
-                info: info,
-                bundleURL: bundleURL,
-                displayName: displayName,
-                aliases: aliases
-            )
-        )
-    }
-
-    private static func displayName(
-        for bundle: Bundle,
-        info: [String: Any],
-        bundleURL: URL
-    ) -> String {
-        let localizedInfo = bundle.localizedInfoDictionary ?? [:]
-        let fileName = bundleURL.deletingPathExtension().lastPathComponent
-
-        return Self.nonEmptyString(localizedInfo["CFBundleDisplayName"])
-            ?? Self.nonEmptyString(localizedInfo["CFBundleName"])
-            ?? Self.nonEmptyString(info["CFBundleDisplayName"])
-            ?? Self.nonEmptyString(info["CFBundleName"])
-            ?? fileName
-    }
-
-    private static func searchableNames(
-        for bundle: Bundle,
-        info: [String: Any],
-        bundleURL: URL,
-        displayName: String,
-        aliases: [String]
-    ) -> [String] {
-        let localizedInfo = bundle.localizedInfoDictionary ?? [:]
-        let fileName = bundleURL.deletingPathExtension().lastPathComponent
-
-        let candidates: [String?] = [
-            displayName,
-            fileName,
-            Self.nonEmptyString(localizedInfo["CFBundleName"]),
-            Self.nonEmptyString(info["CFBundleDisplayName"]),
-            Self.nonEmptyString(info["CFBundleName"])
-        ] + aliases.map(Optional.some)
-
-        var searchableNames: [String] = []
-        var seenNames = Set<String>()
-        for candidate in candidates {
-            guard let candidate, seenNames.insert(candidate).inserted else { continue }
-            searchableNames.append(candidate)
-        }
-        return searchableNames
-    }
-
-    private static func nonEmptyString(_ value: Any?) -> String? {
-        guard let string = value as? String else { return nil }
-        let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
     }
 
     private static func canonicalSources(_ sources: [ApplicationSource]) -> [ApplicationSource] {

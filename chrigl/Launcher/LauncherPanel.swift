@@ -63,9 +63,7 @@ final class LauncherPanelController: NSObject, NSWindowDelegate {
     }
 
     private let panel = LauncherPanel()
-    private lazy var catalog = ApplicationCatalog(
-        homeApplicationsURL: { [weak self] in self?.settings.homeApplications.resolveURL() }
-    )
+    private let catalog = ApplicationCatalog()
     private let evaluators = LauncherQueryEvaluators(
         conversions: ConversionEngine(),
         calculations: CalculationEngine()

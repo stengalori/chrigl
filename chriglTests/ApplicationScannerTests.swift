@@ -124,16 +124,10 @@ final class ApplicationScannerTests: XCTestCase {
         XCTAssertEqual(result.count, 1)
     }
 
-    func testDefaultDirectorySourcesCoverSystemAndLocalApplications() throws {
+    func testDefaultDirectorySourcesUseTheRealUserApplicationsFolder() throws {
         let locations = ApplicationScanner.defaultDirectorySources.map(\.location.path)
         XCTAssertTrue(locations.contains("/Applications"))
         XCTAssertTrue(locations.contains("/System/Applications"))
-    }
-
-    func testDefaultDirectorySourcesExcludeTheUserApplicationsFolder() throws {
-        // The user's ~/Applications is only readable after a sandbox grant, so
-        // the default scan must not include it.
-        let locations = ApplicationScanner.defaultDirectorySources.map(\.location.path)
 
         let passwordEntry = try XCTUnwrap(getpwuid(getuid()))
         let homePath = String(cString: try XCTUnwrap(passwordEntry.pointee.pw_dir))
@@ -141,15 +135,8 @@ final class ApplicationScannerTests: XCTestCase {
             .appendingPathComponent("Applications", isDirectory: true)
             .path
 
-        XCTAssertFalse(locations.contains(userApplications))
-        XCTAssertFalse(locations.contains { $0.contains("/Library/Containers/") })
-    }
-
-    func testUserHomeDirectoryResolvesTheRealHome() throws {
-        let home = try XCTUnwrap(ApplicationScanner.userHomeDirectory())
-        let passwordEntry = try XCTUnwrap(getpwuid(getuid()))
-        let homePath = String(cString: try XCTUnwrap(passwordEntry.pointee.pw_dir))
-        XCTAssertEqual(home.path, URL(fileURLWithPath: homePath, isDirectory: true).path)
+        XCTAssertTrue(locations.contains(userApplications))
+        XCTAssertFalse(userApplications.contains("/Library/Containers/"))
     }
 
     func testBundleSourceValidatesOneApplicationAndAppliesAliases() async throws {

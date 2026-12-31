@@ -67,18 +67,14 @@ final class LauncherListBuilderTests: XCTestCase {
 
         XCTAssertEqual(list.elements, [
             .decoration(.card(LauncherListBuilder.infoCard)),
-            .row(.setting(.launchAtLogin)),
-            .row(.setting(.homeApplications))
+            .row(.setting(.launchAtLogin))
         ])
     }
 
     func testCardIsAbsentAfterFirstEntry() {
         let list = LauncherListBuilder.settings(matching: SettingsCommand.allCases, showsCard: false)
 
-        XCTAssertEqual(list.elements, [
-            .row(.setting(.launchAtLogin)),
-            .row(.setting(.homeApplications))
-        ])
+        XCTAssertEqual(list.elements, [.row(.setting(.launchAtLogin))])
     }
 
     func testSettingsListContainsNoSetupOrApplicationRows() {

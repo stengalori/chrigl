@@ -94,8 +94,7 @@ struct LauncherView: View {
                 query: query,
                 applications: catalog.search(query),
                 hasEnteredSettings: settings.hasEnteredSettings,
-                showsCard: settings.cardPending,
-                showsHomeApplications: !settings.homeApplications.isGranted
+                showsCard: settings.cardPending
             ),
             using: evaluators
         )
@@ -116,13 +115,6 @@ struct LauncherView: View {
                 settings.launchAtLogin.openSystemSettingsLoginItems()
             } else {
                 Task { await settings.setEnabled(!settings.launchAtLogin.isEnabled) }
-            }
-
-        case .setting(.homeApplications):
-            Task {
-                if await settings.homeApplications.grant() {
-                    await catalog.refresh(force: true)
-                }
             }
         }
     }

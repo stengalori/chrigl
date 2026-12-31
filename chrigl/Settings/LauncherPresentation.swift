@@ -6,21 +6,6 @@ nonisolated struct LauncherQueryInput: Sendable {
     let applications: [InstalledApplication]
     let hasEnteredSettings: Bool
     let showsCard: Bool
-    let showsHomeApplications: Bool
-
-    init(
-        query: String,
-        applications: [InstalledApplication],
-        hasEnteredSettings: Bool,
-        showsCard: Bool,
-        showsHomeApplications: Bool = true
-    ) {
-        self.query = query
-        self.applications = applications
-        self.hasEnteredSettings = hasEnteredSettings
-        self.showsCard = showsCard
-        self.showsHomeApplications = showsHomeApplications
-    }
 }
 
 /// The pure engines that decide whether a query is a conversion, a calculation,
@@ -52,10 +37,7 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
             return LauncherPresentation(
                 content: .applications([]),
                 list: LauncherListBuilder.settings(
-                    matching: SettingsSearch.search(
-                        settingsQuery,
-                        showsHomeApplications: input.showsHomeApplications
-                    ),
+                    matching: SettingsSearch.search(settingsQuery),
                     showsCard: input.showsCard
                 ),
                 copyPayload: nil

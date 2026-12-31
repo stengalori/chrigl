@@ -229,8 +229,6 @@ struct LauncherSurface: View {
         switch command {
         case .launchAtLogin:
             loginSetting.caption
-        case .homeApplications:
-            "Grant access"
         }
     }
 
@@ -238,8 +236,6 @@ struct LauncherSurface: View {
         switch command {
         case .launchAtLogin:
             loginSetting.requiresApproval ? .accentColor : .secondary
-        case .homeApplications:
-            .secondary
         }
     }
 

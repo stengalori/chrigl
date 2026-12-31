@@ -20,25 +20,16 @@ nonisolated enum SettingsQuery: Equatable, Sendable {
 
 /// Pure filtering of the settings catalogue for a `/` query.
 nonisolated enum SettingsSearch {
-    /// - Parameter showsHomeApplications: whether the `~/Applications` access
-    ///   row is offered. It is hidden once access has been granted.
-    static func search(
-        _ query: SettingsQuery,
-        showsHomeApplications: Bool = true
-    ) -> [SettingsCommand] {
-        let commands = SettingsCommand.allCases.filter { command in
-            command != .homeApplications || showsHomeApplications
-        }
-
+    static func search(_ query: SettingsQuery) -> [SettingsCommand] {
         switch query {
         case .notSettings:
             return []
         case .all:
-            return commands
+            return SettingsCommand.allCases
         case let .filter(term):
             let normalized = ApplicationSearch.normalizedText(term)
-            guard !normalized.isEmpty else { return commands }
-            return commands.filter { command in
+            guard !normalized.isEmpty else { return SettingsCommand.allCases }
+            return SettingsCommand.allCases.filter { command in
                 searchableTerms(for: command).contains { term in
                     term.hasPrefix(normalized) || term.contains(normalized)
                 }

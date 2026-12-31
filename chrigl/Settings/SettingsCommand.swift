@@ -4,7 +4,6 @@ import Foundation
 /// a new case plus its presentation, never a change to the settings engine.
 nonisolated enum SettingsCommand: String, CaseIterable, Sendable, Identifiable {
     case launchAtLogin
-    case homeApplications
 
     var id: Self { self }
 
@@ -12,8 +11,6 @@ nonisolated enum SettingsCommand: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .launchAtLogin:
             "Launch at Login"
-        case .homeApplications:
-            "Include Home Applications"
         }
     }
 
@@ -22,8 +19,6 @@ nonisolated enum SettingsCommand: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .launchAtLogin:
             ["login", "startup", "start", "auto"]
-        case .homeApplications:
-            ["home", "user", "folder", "applications", "include"]
         }
     }
 
@@ -32,8 +27,6 @@ nonisolated enum SettingsCommand: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .launchAtLogin:
             "launch"
-        case .homeApplications:
-            "home"
         }
     }
 }
