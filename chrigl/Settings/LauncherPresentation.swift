@@ -26,7 +26,17 @@ nonisolated struct LauncherQueryEvaluators: Sendable {
 nonisolated struct LauncherPresentation: Equatable, Sendable {
     let content: LauncherContent
     let list: LauncherList
-    let copyPayload: String?
+
+    var copyPayload: String? {
+        switch content {
+        case let .calculation(value):
+            value.copyText
+        case let .conversion(value):
+            value.copyText
+        case .applications, .calculationFailure, .conversionFailure:
+            nil
+        }
+    }
 
     static func resolve(
         _ input: LauncherQueryInput,
@@ -39,8 +49,7 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
                 list: LauncherListBuilder.settings(
                     matching: SettingsSearch.search(settingsQuery),
                     showsCard: input.showsCard
-                ),
-                copyPayload: nil
+                )
             )
         }
 
@@ -48,14 +57,12 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
         case let .result(value):
             return LauncherPresentation(
                 content: .conversion(value),
-                list: LauncherList(),
-                copyPayload: value.copyText
+                list: LauncherList()
             )
         case let .failure(failure):
             return LauncherPresentation(
                 content: .conversionFailure(failure),
-                list: LauncherList(),
-                copyPayload: nil
+                list: LauncherList()
             )
         case .notConversion:
             break
@@ -69,20 +76,17 @@ nonisolated struct LauncherPresentation: Equatable, Sendable {
                     query: input.query,
                     applications: input.applications,
                     hasEnteredSettings: input.hasEnteredSettings
-                ),
-                copyPayload: nil
+                )
             )
         case let .result(value):
             return LauncherPresentation(
                 content: .calculation(value),
-                list: LauncherList(),
-                copyPayload: value.copyText
+                list: LauncherList()
             )
         case let .failure(failure):
             return LauncherPresentation(
                 content: .calculationFailure(failure),
-                list: LauncherList(),
-                copyPayload: nil
+                list: LauncherList()
             )
         }
     }

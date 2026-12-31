@@ -10,7 +10,7 @@ import Observation
 final class LaunchAtLoginSetting {
     private(set) var choice: LoginChoice = .undecided
     private(set) var status: LoginItemStatus = .notRegistered
-    private(set) var isWorking = false
+    private var isWorking = false
     /// The last registration error, if the system refused the change. The
     /// logged-in state itself is still read from `status`.
     private(set) var lastError: Error?
